@@ -28,7 +28,11 @@ runs:
 
     - name: Send Metric
       shell: bash
+      env:
+        BEARER_TOKEN: ${{ inputs.BEARER_TOKEN }}
+        METRICS_ENDPOINT_URL: ${{ inputs.METRICS_ENDPOINT_URL }}
+        METRICS_DATA: ${{ inputs.data }}
       run: |
-        curl -H "Authorization: Bearer ${{ inputs.BEARER_TOKEN }}" \
-             -X POST "${{ inputs.METRICS_ENDPOINT_URL }}" \
-             -d '${{ inputs.data }}'
+        curl -H "Authorization: Bearer $BEARER_TOKEN" \
+             -X POST "$METRICS_ENDPOINT_URL" \
+             -d "$METRICS_DATA"

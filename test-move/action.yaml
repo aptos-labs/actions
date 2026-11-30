@@ -50,7 +50,7 @@ runs:
   using: composite
   steps:
     - name: Install Aptos CLI
-      uses: aptos-labs/actions/install-aptos-cli@main
+      uses: aptos-labs/actions/install-aptos-cli@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
       if: ${{ inputs.SKIP_INSTALLING_CLI == 'false' }}
       with:
         CLI_VERSION: ${{ inputs.CLI_VERSION }}
@@ -64,7 +64,9 @@ runs:
       shell: ${{ inputs.SHELL }}
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       if: ${{ inputs.SKIP_FMT == 'false' }}
-      run: aptos move fmt ${{ inputs.ADDITIONAL_FMT_ARGS }}
+      env:
+        ADDITIONAL_FMT_ARGS: ${{ inputs.ADDITIONAL_FMT_ARGS }}
+      run: aptos move fmt $ADDITIONAL_FMT_ARGS
     - name: Return error if formatting changes detected
       shell: ${{ inputs.SHELL }}
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
@@ -80,16 +82,22 @@ runs:
       shell: ${{ inputs.SHELL }}
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       if: ${{ inputs.SKIP_LINT == 'false' }}
-      run: aptos move lint ${{ inputs.ADDITIONAL_LINT_ARGS }}
+      env:
+        ADDITIONAL_LINT_ARGS: ${{ inputs.ADDITIONAL_LINT_ARGS }}
+      run: aptos move lint $ADDITIONAL_LINT_ARGS
 
     - name: Compile code
       shell: ${{ inputs.SHELL }}
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       if: ${{ inputs.SKIP_COMPILE == 'false' }}
-      run: aptos move compile ${{ inputs.ADDITIONAL_COMPILE_ARGS }}
+      env:
+        ADDITIONAL_COMPILE_ARGS: ${{ inputs.ADDITIONAL_COMPILE_ARGS }}
+      run: aptos move compile $ADDITIONAL_COMPILE_ARGS
 
     - name: Run move tests
       shell: ${{ inputs.SHELL }}
       working-directory: ${{ inputs.WORKING_DIRECTORY }}
       if: ${{ inputs.SKIP_TEST == 'false' }}
-      run: aptos move test ${{ inputs.ADDITIONAL_TEST_ARGS }}
+      env:
+        ADDITIONAL_TEST_ARGS: ${{ inputs.ADDITIONAL_TEST_ARGS }}
+      run: aptos move test $ADDITIONAL_TEST_ARGS

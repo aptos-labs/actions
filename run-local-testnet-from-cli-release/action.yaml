@@ -19,7 +19,7 @@ runs:
   using: composite
   steps:
     - name: Set up printing logs in a post step
-      uses: aptos-labs/actions/with-post-step@main
+      uses: aptos-labs/actions/with-post-step@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
       with:
         main: echo "Configured post step to print localnet logs at the end..."
         post: |
@@ -28,25 +28,34 @@ runs:
           echo "Printed all logs from the localnet."
 
     - name: Install Aptos CLI
-      uses: aptos-labs/actions/install-aptos-cli@main
+      uses: aptos-labs/actions/install-aptos-cli@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
       with:
         CLI_VERSION: ${{ inputs.CLI_VERSION }}
 
     - name: Start local testnet
       shell: bash
+      env:
+        WITH_INDEXER_API: ${{ inputs.WITH_INDEXER_API }}
+        ADDITIONAL_ARGS: ${{ inputs.ADDITIONAL_ARGS }}
       run: |
+        args=(--assume-yes --force-restart)
+        if [ "$WITH_INDEXER_API" = "true" ]; then
+          args+=(--with-indexer-api)
+        fi
+        # shellcheck disable=SC2206
+        extra_args=($ADDITIONAL_ARGS)
         aptos node run-local-testnet \
-          --assume-yes \
-          --force-restart \
-          ${{ inputs.WITH_INDEXER_API == 'true' && '--with-indexer-api' || '' }} \
-          ${{ inputs.ADDITIONAL_ARGS || '' }} \
-          --log-to-stdout >& "${{ runner.temp }}/local-testnet-logs.txt" &
+          "${args[@]}" \
+          "${extra_args[@]}" \
+          --log-to-stdout >& "$RUNNER_TEMP/local-testnet-logs.txt" &
 
     - name: Wait for local testnet to be ready
       shell: bash
+      env:
+        WAIT_TIMEOUT: ${{ inputs.WAIT_TIMEOUT }}
       run: |
-        echo "Waiting for local testnet to be ready (timeout: ${{ inputs.WAIT_TIMEOUT }}s)..."
-        END_TIME=$(( $(date +%s) + ${{ inputs.WAIT_TIMEOUT }} ))
+        echo "Waiting for local testnet to be ready (timeout: ${WAIT_TIMEOUT}s)..."
+        END_TIME=$(( $(date +%s) + WAIT_TIMEOUT ))
         while true; do
           if curl --fail --silent --output /dev/null http://127.0.0.1:8070; then
             echo "Local testnet is ready!"
@@ -55,7 +64,7 @@ runs:
           if [ "$(date +%s)" -ge "$END_TIME" ]; then
             echo "Timed out waiting for local testnet to be ready."
             echo "Last 50 lines of logs:"
-            tail -50 "${{ runner.temp }}/local-testnet-logs.txt" || true
+            tail -50 "$RUNNER_TEMP/local-testnet-logs.txt" || true
             exit 1
           fi
           sleep 2
