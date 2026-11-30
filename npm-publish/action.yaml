@@ -197,7 +197,7 @@ runs:
         cache-dependency-path: "**/pnpm-lock.yaml"
 
     - if: inputs.safe-chain == 'true'
-      uses: aptos-labs/actions/aikidosec-safe-chain@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
+      uses: aptos-labs/actions/aikidosec-safe-chain@main
 
     - name: Install dependencies
       shell: bash

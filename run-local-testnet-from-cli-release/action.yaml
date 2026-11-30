@@ -19,16 +19,16 @@ runs:
   using: composite
   steps:
     - name: Set up printing logs in a post step
-      uses: aptos-labs/actions/with-post-step@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
+      uses: aptos-labs/actions/with-post-step@main
       with:
         main: echo "Configured post step to print localnet logs at the end..."
         post: |
           echo "Printing logs from the localnet..."
-          cat "${{ runner.temp }}/local-testnet-logs.txt" || echo "No log file found."
+          cat "$RUNNER_TEMP/local-testnet-logs.txt" || echo "No log file found."
           echo "Printed all logs from the localnet."
 
     - name: Install Aptos CLI
-      uses: aptos-labs/actions/install-aptos-cli@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
+      uses: aptos-labs/actions/install-aptos-cli@main
       with:
         CLI_VERSION: ${{ inputs.CLI_VERSION }}
 
@@ -54,6 +54,10 @@ runs:
       env:
         WAIT_TIMEOUT: ${{ inputs.WAIT_TIMEOUT }}
       run: |
+        if ! [[ "$WAIT_TIMEOUT" =~ ^[0-9]+$ ]]; then
+          echo "Invalid WAIT_TIMEOUT: '$WAIT_TIMEOUT' (expected non-negative integer)"
+          exit 1
+        fi
         echo "Waiting for local testnet to be ready (timeout: ${WAIT_TIMEOUT}s)..."
         END_TIME=$(( $(date +%s) + WAIT_TIMEOUT ))
         while true; do
