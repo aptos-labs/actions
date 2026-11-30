@@ -29,14 +29,16 @@ runs:
     # in the post step.
     - name: Set up printing logs in a post step
       uses: aptos-labs/actions/with-post-step@main
+      env:
+        CLI_GIT_REF: ${{ inputs.CLI_GIT_REF }}
       with:
         main: echo 'Configured post step to print logs at the end...'
         post: |
           echo "Printing logs from the localnet..."
-          if [ -n "${{ inputs.CLI_GIT_REF }}" ]; then
-            docker logs "local-testnet-${{ inputs.CLI_GIT_REF }}"
+          if [ -n "$CLI_GIT_REF" ]; then
+            docker logs "local-testnet-$CLI_GIT_REF"
           else
-            cat "${{ runner.temp }}/local-testnet-logs.txt"
+            cat "$RUNNER_TEMP/local-testnet-logs.txt"
           fi
           echo "Printed all logs from the localnet."
 
@@ -72,29 +74,46 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
 
     # Run the local testnet using the latest released CLI if no git ref is given.
-    - run: |
+    - env:
+        WITH_INDEXER_API: ${{ inputs.WITH_INDEXER_API }}
+        ADDITIONAL_ARGS: ${{ inputs.ADDITIONAL_ARGS }}
+      run: |
+        args=(--assume-yes --force-restart)
+        if [ "$WITH_INDEXER_API" = "true" ]; then
+          args+=(--with-indexer-api)
+        fi
+        # shellcheck disable=SC2206
+        extra_args=($ADDITIONAL_ARGS)
         aptos node run-local-testnet \
-        --assume-yes \
-        --force-restart \
-        ${{ inputs.WITH_INDEXER_API == 'true' && '--with-indexer-api' || ' ' }} \
-        ${{ inputs.ADDITIONAL_ARGS || ' ' }} \
-        --log-to-stdout >& ${{ runner.temp }}/local-testnet-logs.txt &
+          "${args[@]}" \
+          "${extra_args[@]}" \
+          --log-to-stdout >& "$RUNNER_TEMP/local-testnet-logs.txt" &
       shell: bash
       if: ${{ !inputs.CLI_GIT_REF }}
 
     # Run the local testnet using an image if a git ref is given.
-    - run: |
+    - env:
+        CLI_GIT_REF: ${{ inputs.CLI_GIT_REF }}
+        DOCKER_ARTIFACT_REPO: ${{ inputs.DOCKER_ARTIFACT_REPO }}
+        WITH_INDEXER_API: ${{ inputs.WITH_INDEXER_API }}
+        ADDITIONAL_ARGS: ${{ inputs.ADDITIONAL_ARGS }}
+      run: |
+        args=(--test-dir /testnet)
+        if [ "$WITH_INDEXER_API" = "true" ]; then
+          args+=(--with-indexer-api)
+        fi
+        # shellcheck disable=SC2206
+        extra_args=($ADDITIONAL_ARGS)
         docker run \
-        -v /var/run/docker.sock:/var/run/docker.sock \
-        --network host \
-        -v ${{ runner.temp }}/testnet:/testnet \
-        --name=local-testnet-${{ inputs.CLI_GIT_REF }} \
-        --detach \
-        ${{ inputs.DOCKER_ARTIFACT_REPO }}/tools:${{ inputs.CLI_GIT_REF }} \
-        aptos node run-local-testnet \
-        --test-dir /testnet \
-        ${{ inputs.WITH_INDEXER_API == 'true' && '--with-indexer-api' || ' ' }} \
-        ${{ inputs.ADDITIONAL_ARGS || ' ' }}
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          --network host \
+          -v "$RUNNER_TEMP/testnet:/testnet" \
+          --name="local-testnet-$CLI_GIT_REF" \
+          --detach \
+          "$DOCKER_ARTIFACT_REPO/tools:$CLI_GIT_REF" \
+          aptos node run-local-testnet \
+          "${args[@]}" \
+          "${extra_args[@]}"
       shell: bash
       if: ${{ inputs.CLI_GIT_REF }}
 

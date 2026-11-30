@@ -15,29 +15,35 @@ runs:
     - name: Install Aptos CLI (Linux/macOS)
       if: runner.os != 'Windows'
       shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.CLI_VERSION }}
+        INSTALL_DIRECTORY: ${{ inputs.INSTALL_DIRECTORY }}
       run: |
         args=(-f -y)
-        if [ -n "${{ inputs.CLI_VERSION }}" ]; then
-          args+=(--cli-version "${{ inputs.CLI_VERSION }}")
+        if [ -n "$CLI_VERSION" ]; then
+          args+=(--cli-version "$CLI_VERSION")
         fi
-        if [ -n "${{ inputs.INSTALL_DIRECTORY }}" ]; then
-          args+=(--bin-dir "${{ inputs.INSTALL_DIRECTORY }}")
+        if [ -n "$INSTALL_DIRECTORY" ]; then
+          args+=(--bin-dir "$INSTALL_DIRECTORY")
         fi
         curl -fsSL "https://aptos.dev/scripts/install_cli.sh" | bash -s -- "${args[@]}"
 
     - name: Install Aptos CLI (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
+      env:
+        CLI_VERSION: ${{ inputs.CLI_VERSION }}
+        INSTALL_DIRECTORY: ${{ inputs.INSTALL_DIRECTORY }}
       run: |
         $scriptContent = Invoke-WebRequest -Uri "https://aptos.dev/scripts/install_cli.ps1" -UseBasicParsing | Select-Object -ExpandProperty Content
         $argList = @("-f", "-y")
-        if ("${{ inputs.CLI_VERSION }}" -ne "") {
+        if ("$env:CLI_VERSION" -ne "") {
           $argList += "--cli-version"
-          $argList += "${{ inputs.CLI_VERSION }}"
+          $argList += "$env:CLI_VERSION"
         }
-        if ("${{ inputs.INSTALL_DIRECTORY }}" -ne "") {
+        if ("$env:INSTALL_DIRECTORY" -ne "") {
           $argList += "--bin-dir"
-          $argList += "${{ inputs.INSTALL_DIRECTORY }}"
+          $argList += "$env:INSTALL_DIRECTORY"
         }
         $tempScript = Join-Path $env:RUNNER_TEMP "install_cli.ps1"
         Set-Content -Path $tempScript -Value $scriptContent
@@ -46,9 +52,11 @@ runs:
     - name: Add install directory to PATH (Linux/macOS)
       if: runner.os != 'Windows'
       shell: bash
+      env:
+        INSTALL_DIRECTORY: ${{ inputs.INSTALL_DIRECTORY }}
       run: |
-        if [ -n "${{ inputs.INSTALL_DIRECTORY }}" ]; then
-          echo "${{ inputs.INSTALL_DIRECTORY }}" >> "$GITHUB_PATH"
+        if [ -n "$INSTALL_DIRECTORY" ]; then
+          echo "$INSTALL_DIRECTORY" >> "$GITHUB_PATH"
         else
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
         fi
@@ -56,9 +64,11 @@ runs:
     - name: Add install directory to PATH (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
+      env:
+        INSTALL_DIRECTORY: ${{ inputs.INSTALL_DIRECTORY }}
       run: |
-        if ("${{ inputs.INSTALL_DIRECTORY }}" -ne "") {
-          Add-Content -Path $env:GITHUB_PATH -Value "${{ inputs.INSTALL_DIRECTORY }}"
+        if ("$env:INSTALL_DIRECTORY" -ne "") {
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:INSTALL_DIRECTORY"
         } else {
           Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\.aptoscli\bin"
         }

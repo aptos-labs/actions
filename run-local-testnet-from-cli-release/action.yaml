@@ -24,7 +24,7 @@ runs:
         main: echo "Configured post step to print localnet logs at the end..."
         post: |
           echo "Printing logs from the localnet..."
-          cat "${{ runner.temp }}/local-testnet-logs.txt" || echo "No log file found."
+          cat "$RUNNER_TEMP/local-testnet-logs.txt" || echo "No log file found."
           echo "Printed all logs from the localnet."
 
     - name: Install Aptos CLI
@@ -34,19 +34,32 @@ runs:
 
     - name: Start local testnet
       shell: bash
+      env:
+        WITH_INDEXER_API: ${{ inputs.WITH_INDEXER_API }}
+        ADDITIONAL_ARGS: ${{ inputs.ADDITIONAL_ARGS }}
       run: |
+        args=(--assume-yes --force-restart)
+        if [ "$WITH_INDEXER_API" = "true" ]; then
+          args+=(--with-indexer-api)
+        fi
+        # shellcheck disable=SC2206
+        extra_args=($ADDITIONAL_ARGS)
         aptos node run-local-testnet \
-          --assume-yes \
-          --force-restart \
-          ${{ inputs.WITH_INDEXER_API == 'true' && '--with-indexer-api' || '' }} \
-          ${{ inputs.ADDITIONAL_ARGS || '' }} \
-          --log-to-stdout >& "${{ runner.temp }}/local-testnet-logs.txt" &
+          "${args[@]}" \
+          "${extra_args[@]}" \
+          --log-to-stdout >& "$RUNNER_TEMP/local-testnet-logs.txt" &
 
     - name: Wait for local testnet to be ready
       shell: bash
+      env:
+        WAIT_TIMEOUT: ${{ inputs.WAIT_TIMEOUT }}
       run: |
-        echo "Waiting for local testnet to be ready (timeout: ${{ inputs.WAIT_TIMEOUT }}s)..."
-        END_TIME=$(( $(date +%s) + ${{ inputs.WAIT_TIMEOUT }} ))
+        if ! [[ "$WAIT_TIMEOUT" =~ ^[0-9]+$ ]]; then
+          echo "Invalid WAIT_TIMEOUT: '$WAIT_TIMEOUT' (expected non-negative integer)"
+          exit 1
+        fi
+        echo "Waiting for local testnet to be ready (timeout: ${WAIT_TIMEOUT}s)..."
+        END_TIME=$(( $(date +%s) + WAIT_TIMEOUT ))
         while true; do
           if curl --fail --silent --output /dev/null http://127.0.0.1:8070; then
             echo "Local testnet is ready!"
@@ -55,7 +68,7 @@ runs:
           if [ "$(date +%s)" -ge "$END_TIME" ]; then
             echo "Timed out waiting for local testnet to be ready."
             echo "Last 50 lines of logs:"
-            tail -50 "${{ runner.temp }}/local-testnet-logs.txt" || true
+            tail -50 "$RUNNER_TEMP/local-testnet-logs.txt" || true
             exit 1
           fi
           sleep 2

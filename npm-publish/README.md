@@ -36,7 +36,7 @@ Monorepo / subpackage support:
 
   Example for the aptos-ts-sdk confidential-asset package:
 
-    - uses: aptos-labs/actions/npm-publish@main
+    - uses: aptos-labs/actions/npm-publish@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
       with:
         package-path: confidential-asset
         tag-pattern: '^@aptos-labs/confidential-asset@([0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?)$'

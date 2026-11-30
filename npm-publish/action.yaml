@@ -36,7 +36,7 @@ description: |
 
     Example for the aptos-ts-sdk confidential-asset package:
 
-      - uses: aptos-labs/actions/npm-publish@main
+      - uses: aptos-labs/actions/npm-publish@38ff090efe9c51a78da0dc0fbe50de5d4b319f77 # main
         with:
           package-path: confidential-asset
           tag-pattern: '^@aptos-labs/confidential-asset@([0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?)$'
@@ -164,14 +164,15 @@ runs:
       working-directory: ${{ inputs.package-path }}
       env:
         EXPECTED: ${{ steps.parse.outputs.version }}
+        PACKAGE_PATH: ${{ inputs.package-path }}
       run: |
         if [ ! -f package.json ]; then
-          echo "::error::No package.json at '${{ inputs.package-path }}/package.json'"
+          echo "::error::No package.json at '$PACKAGE_PATH/package.json'"
           exit 1
         fi
         PKG_VERSION=$(jq -r .version package.json)
         if [ "$PKG_VERSION" != "$EXPECTED" ]; then
-          echo "::error::package.json version ($PKG_VERSION) at ${{ inputs.package-path }}/ does not match tag version ($EXPECTED)"
+          echo "::error::package.json version ($PKG_VERSION) at $PACKAGE_PATH/ does not match tag version ($EXPECTED)"
           exit 1
         fi
 
@@ -201,30 +202,40 @@ runs:
     - name: Install dependencies
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: ${{ inputs.install-command }}
+      env:
+        CMD: ${{ inputs.install-command }}
+      run: bash -c "$CMD"
 
     - if: inputs.audit-command != ''
       name: Audit dependencies
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: ${{ inputs.audit-command }}
+      env:
+        CMD: ${{ inputs.audit-command }}
+      run: bash -c "$CMD"
 
     - if: inputs.lint-command != ''
       name: Lint
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: ${{ inputs.lint-command }}
+      env:
+        CMD: ${{ inputs.lint-command }}
+      run: bash -c "$CMD"
 
     - if: inputs.typecheck-command != ''
       name: Typecheck
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: ${{ inputs.typecheck-command }}
+      env:
+        CMD: ${{ inputs.typecheck-command }}
+      run: bash -c "$CMD"
 
     - name: Build
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: ${{ inputs.build-command }}
+      env:
+        CMD: ${{ inputs.build-command }}
+      run: bash -c "$CMD"
 
     - if: inputs.required-declaration-files != ''
       name: Verify required declaration files exist
@@ -232,11 +243,12 @@ runs:
       working-directory: ${{ inputs.package-path }}
       env:
         FILES: ${{ inputs.required-declaration-files }}
+        PACKAGE_PATH: ${{ inputs.package-path }}
       run: |
         echo "$FILES" | while IFS= read -r f; do
           [ -z "$f" ] && continue
           if [ ! -f "$f" ]; then
-            echo "::error::Required file '$f' is missing after build (in ${{ inputs.package-path }}/)"
+            echo "::error::Required file '$f' is missing after build (in $PACKAGE_PATH/)"
             exit 1
           fi
         done
@@ -245,7 +257,9 @@ runs:
       name: Test
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: ${{ inputs.test-command }}
+      env:
+        CMD: ${{ inputs.test-command }}
+      run: bash -c "$CMD"
 
     - name: Derive npm dist-tag
       id: derive
@@ -254,13 +268,14 @@ runs:
         IS_PRERELEASE: ${{ steps.parse.outputs.is-prerelease }}
         PRERELEASE_TAG: ${{ steps.parse.outputs.prerelease-tag }}
         STABLE_TAG: ${{ inputs.stable-dist-tag }}
+        VERSION: ${{ steps.parse.outputs.version }}
       run: |
         if [ "$IS_PRERELEASE" = "true" ]; then
           DIST_TAG="$PRERELEASE_TAG"
         else
           DIST_TAG="$STABLE_TAG"
         fi
-        echo "Publishing version ${{ steps.parse.outputs.version }} under npm dist-tag '$DIST_TAG'"
+        echo "Publishing version $VERSION under npm dist-tag '$DIST_TAG'"
         echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
 
     # Lightweight diagnostic — useful when OIDC publishes fail. `npm config
@@ -289,4 +304,6 @@ runs:
     - name: Publish to npm
       shell: bash
       working-directory: ${{ inputs.package-path }}
-      run: npm publish --provenance --access public --tag '${{ steps.derive.outputs.dist-tag }}'
+      env:
+        DIST_TAG: ${{ steps.derive.outputs.dist-tag }}
+      run: npm publish --provenance --access public --tag "$DIST_TAG"
