@@ -7,10 +7,75 @@ runs:
     - name: Install safe-chain
       shell: bash
       run: |
+        set -euo pipefail
+
         # Pinned to AikidoSec/safe-chain 1.5.20. GitHub releases are immutable;
         # the SHA-256 matches the official CI install command in the upstream README.
+        installer_url="https://github.com/AikidoSec/safe-chain/releases/download/1.5.20/install-safe-chain.sh"
+        installer_sha256="0ad25efe15d1fa56105157a454d647223e78eb0c53d1f85e3d10afcd722e7bfd"
         installer="${RUNNER_TEMP:-/tmp}/install-safe-chain.sh"
-        curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.20/install-safe-chain.sh -o "$installer"
-        echo "0ad25efe15d1fa56105157a454d647223e78eb0c53d1f85e3d10afcd722e7bfd  $installer" | sha256sum -c -
-        sh "$installer" --ci
-        rm -f "$installer"
+        trap 'rm -f "$installer"' EXIT
+
+        # GitHub release asset redirects (release-assets.githubusercontent.com)
+        # can intermittently fail with HTTP 618 (expired JWT) or transient 5xx/TLS
+        # errors. Plain `curl --retry` does not retry 618, older curl lacks
+        # `--retry-all-errors`, and `install-safe-chain.sh` itself runs an
+        # unretried `curl -fsSL` to fetch the safe-chain binary — so retry both
+        # phases with exponential backoff against the original github.com URL.
+        retry() {
+          local max_attempts=5
+          local delay=2
+          local attempt=1
+          local rc=0
+          while true; do
+            if "$@"; then
+              return 0
+            else
+              rc=$?
+            fi
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "::error::Command failed after ${attempt} attempts (exit ${rc}): $*" >&2
+              return "$rc"
+            fi
+            echo "::warning::Attempt ${attempt}/${max_attempts} failed (exit ${rc}); retrying in ${delay}s: $*" >&2
+            sleep "$delay"
+            delay=$((delay * 2))
+            attempt=$((attempt + 1))
+          done
+        }
+
+        download_installer() {
+          local url="$1"
+          local dest="$2"
+          rm -f "$dest" && curl --fail --show-error --silent --location \
+            --connect-timeout 15 --max-time 60 \
+            "$url" -o "$dest"
+        }
+
+        verify_sha256() {
+          local expected="$1"
+          local file="$2"
+          if command -v sha256sum >/dev/null 2>&1; then
+            printf '%s  %s\n' "$expected" "$file" | sha256sum -c -
+          elif command -v shasum >/dev/null 2>&1; then
+            printf '%s  %s\n' "$expected" "$file" | shasum -a 256 -c -
+          else
+            echo "::error::Neither sha256sum nor shasum found to verify safe-chain installer" >&2
+            return 1
+          fi
+        }
+
+        run_installer() {
+          local script="$1"
+          # Clean up any partial binary left by a failed download inside install-safe-chain.sh.
+          rm -f "${HOME}/.safe-chain/bin"/safe-chain-* && \
+          if command -v timeout >/dev/null 2>&1; then
+            timeout 180 sh "$script" --ci
+          else
+            sh "$script" --ci
+          fi
+        }
+
+        retry download_installer "$installer_url" "$installer"
+        verify_sha256 "$installer_sha256" "$installer"
+        retry run_installer "$installer"
