@@ -190,7 +190,7 @@ runs:
     # `cache-dependency-path` uses a glob so the cache key works for all
     # three repo shapes: single-package (root lockfile), workspace
     # monorepo (root lockfile), and nested-independent (subdir lockfile).
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         cache: pnpm
